@@ -100,8 +100,7 @@ validate_package() {
         if have tar; then
             CONTROL_DIR="/tmp/xmlupdatebyiet5_control_$$"
             mkdir -p "$CONTROL_DIR" || return 1
-            if [ "$(head -c 7 "$MY_TMP_FILE" 2>/dev/null)" = '!<arch>' ]; then
-                have ar || { rm -rf "$CONTROL_DIR"; return 1; }
+            if have ar && ar t "$MY_TMP_FILE" >/dev/null 2>&1; then
                 CONTROL_ARCHIVE=$(ar t "$MY_TMP_FILE" 2>/dev/null | grep '^control.tar' | head -n 1)
                 [ -n "$CONTROL_ARCHIVE" ] || { rm -rf "$CONTROL_DIR"; return 1; }
                 ar p "$MY_TMP_FILE" "$CONTROL_ARCHIVE" > "$CONTROL_DIR/$CONTROL_ARCHIVE" || { rm -rf "$CONTROL_DIR"; return 1; }
