@@ -97,13 +97,20 @@ download_to_stdout() {
 validate_package() {
     [ -s "$MY_TMP_FILE" ] || return 1
     if [ "$PKG_TYPE" = 'ipk' ]; then
-        [ "$(head -c 7 "$MY_TMP_FILE" 2>/dev/null)" = '!<arch>' ] || return 1
-        if have ar && have tar; then
+        if have tar; then
             CONTROL_DIR="/tmp/xmlupdatebyiet5_control_$$"
             mkdir -p "$CONTROL_DIR" || return 1
-            CONTROL_ARCHIVE=$(ar t "$MY_TMP_FILE" 2>/dev/null | grep '^control.tar' | head -n 1)
-            [ -n "$CONTROL_ARCHIVE" ] || { rm -rf "$CONTROL_DIR"; return 1; }
-            ar p "$MY_TMP_FILE" "$CONTROL_ARCHIVE" > "$CONTROL_DIR/$CONTROL_ARCHIVE" || { rm -rf "$CONTROL_DIR"; return 1; }
+            if [ "$(head -c 7 "$MY_TMP_FILE" 2>/dev/null)" = '!<arch>' ]; then
+                have ar || { rm -rf "$CONTROL_DIR"; return 1; }
+                CONTROL_ARCHIVE=$(ar t "$MY_TMP_FILE" 2>/dev/null | grep '^control.tar' | head -n 1)
+                [ -n "$CONTROL_ARCHIVE" ] || { rm -rf "$CONTROL_DIR"; return 1; }
+                ar p "$MY_TMP_FILE" "$CONTROL_ARCHIVE" > "$CONTROL_DIR/$CONTROL_ARCHIVE" || { rm -rf "$CONTROL_DIR"; return 1; }
+            else
+                CONTROL_ARCHIVE=$(tar -tzf "$MY_TMP_FILE" 2>/dev/null | grep -E '^(\./)?control\.tar\.(gz|xz)$' | head -n 1)
+                [ -n "$CONTROL_ARCHIVE" ] || { rm -rf "$CONTROL_DIR"; return 1; }
+                tar -xzf "$MY_TMP_FILE" -C "$CONTROL_DIR" "$CONTROL_ARCHIVE" || { rm -rf "$CONTROL_DIR"; return 1; }
+                CONTROL_ARCHIVE=${CONTROL_ARCHIVE#./}
+            fi
             case "$CONTROL_ARCHIVE" in
                 *.gz) tar -xzf "$CONTROL_DIR/$CONTROL_ARCHIVE" -C "$CONTROL_DIR" ./control 2>/dev/null || tar -xzf "$CONTROL_DIR/$CONTROL_ARCHIVE" -C "$CONTROL_DIR" control 2>/dev/null ;;
                 *.xz) tar -xJf "$CONTROL_DIR/$CONTROL_ARCHIVE" -C "$CONTROL_DIR" ./control 2>/dev/null || tar -xJf "$CONTROL_DIR/$CONTROL_ARCHIVE" -C "$CONTROL_DIR" control 2>/dev/null ;;
@@ -117,6 +124,8 @@ validate_package() {
             [ "$CONTROL_NAME" = "$PACKAGE_NAME" ] || return 1
             [ "$CONTROL_VERSION" = "$PLUGIN_VERSION" ] || return 1
             [ "$CONTROL_ARCH" = 'all' ] || [ "$CONTROL_ARCH" = "$ARCH" ] || return 1
+        else
+            return 1
         fi
         return 0
     fi
